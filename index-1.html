@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Library Management System</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fffefb;--ink:#22302a;--mute:#6b7a72;--line:#dedad0;--acc:#1f6b4f;--bad:#b3402f;--warn:#a8741a}
+@media(prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1c2420;--ink:#e6eee9;--mute:#98a9a0;--line:#2c3832;--acc:#5fc79b;--bad:#ff8c7a;--warn:#e0b25a}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Georgia,serif;background:var(--bg);color:var(--ink)}
+main{max-width:960px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.8rem;margin:0 0 4px}p.sub{margin:0 0 20px;color:var(--mute)}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.stat{flex:1;min-width:110px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.stat b{display:block;font-size:1.5rem}.stat span{color:var(--mute);font-size:.85rem}
+form,.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:.85rem;color:var(--mute);gap:4px}
+input,select,button{font:inherit;font-family:system-ui,sans-serif}
+input,select{padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{padding:9px 14px;border:0;border-radius:6px;background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line);padding:5px 10px}
+button.del{color:var(--bad)}
+.tools{display:flex;gap:10px;margin-bottom:10px}.tools input{flex:1}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600;font-size:.85rem;font-family:system-ui,sans-serif}
+.tag{font:600 .8rem system-ui,sans-serif}.in{color:var(--acc)}.out{color:var(--warn)}.late{color:var(--bad)}
+td.r{white-space:nowrap}.empty{padding:20px;text-align:center;color:var(--mute)}
+</style></head><body><main>
+<h1>Library Management System</h1><p class="sub">Catalogue books, issue them to members and track returns. Loans are 14 days. Data is saved in your browser.</p>
+<div class="stats"><div class="stat"><b id="a">0</b><span>Books</span></div><div class="stat"><b id="b">0</b><span>Available</span></div><div class="stat"><b id="c">0</b><span>Issued</span></div><div class="stat"><b id="d">0</b><span>Overdue</span></div></div>
+<form id="f"><label>Title<input id="title" required></label><label>Author<input id="author" required></label><label>ISBN<input id="isbn" required></label><button>Add book</button></form>
+<div class="box"><div class="tools"><input id="q" placeholder="Search by title, author or ISBN" aria-label="Search books"><select id="st" aria-label="Filter by status"><option value="">All</option><option value="in">Available</option><option value="out">Issued</option><option value="late">Overdue</option></select></div>
+<div class="wrap"><table><thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty">No books yet. Add the first one above.</div></div>
+</main><script>
+const $=i=>document.getElementById(i),DAY=864e5;let books=[];
+try{books=JSON.parse(localStorage.getItem('lms')||'[]')}catch(e){books=[]}
+const store=()=>{try{localStorage.setItem('lms',JSON.stringify(books))}catch(e){}};
+const state=b=>!b.member?'in':(Date.now()>b.due?'late':'out');
+const fmt=t=>new Date(t).toLocaleDateString();
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function render(){
+ const q=$('q').value.toLowerCase(),st=$('st').value,tb=$('rows');tb.innerHTML='';
+ const shown=books.filter(b=>[b.title,b.author,b.isbn].join(' ').toLowerCase().includes(q)&&(!st||state(b)===st));
+ shown.forEach(b=>{const tr=el('tr'),s=state(b);
+  tr.append(el('td',b.title),el('td',b.author),el('td',b.isbn));
+  const t=el('td'),tag=el('span',s==='in'?'Available':(s==='late'?'Overdue: ':'Issued: ')+b.member+', due '+fmt(b.due),'tag '+s);t.appendChild(tag);tr.appendChild(t);
+  const a=el('td','','r'),m=el('button',s==='in'?'Issue':'Return','ghost');
+  m.onclick=()=>{if(s==='in'){const n=prompt('Issue to which member?');if(n&&n.trim()){b.member=n.trim();b.due=Date.now()+14*DAY}}else{b.member=null;b.due=null}store();render()};
+  const d=el('button','Delete','ghost del');d.onclick=()=>{if(confirm('Delete "'+b.title+'"?')){books=books.filter(x=>x.id!==b.id);store();render()}};
+  a.append(m,' ',d);tr.appendChild(a);tb.appendChild(tr)});
+ $('empty').hidden=shown.length>0;
+ const out=books.filter(b=>b.member).length;
+ $('a').textContent=books.length;$('b').textContent=books.length-out;$('c').textContent=out;$('d').textContent=books.filter(b=>state(b)==='late').length;
+}
+$('q').oninput=render;$('st').onchange=render;
+$('f').onsubmit=e=>{e.preventDefault();const isbn=$('isbn').value.trim();
+ if(books.some(b=>b.isbn===isbn)){alert('A book with ISBN '+isbn+' already exists.');return}
+ books.push({id:String(Date.now()),title:$('title').value.trim(),author:$('author').value.trim(),isbn,member:null,due:null});store();$('f').reset();render()};
+render();
+</script></body></html>
